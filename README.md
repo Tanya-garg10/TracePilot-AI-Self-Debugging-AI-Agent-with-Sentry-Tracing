@@ -1,173 +1,165 @@
-# TracePilot AI — Self-Debugging Agent Intelligence
+﻿# TracePilot AI
 
-**Observe. Diagnose. Optimize.**
+**A self-debugging AI agent with Sentry tracing. Observe, diagnose, optimize.**
 
-TracePilot AI is a production-ready AI agent observability platform built for the **Sentry Agent Tracing Challenge** on DEV Community. It executes real multi-step research agents, instruments every model call and tool invocation with official Sentry GenAI spans, stores actual telemetry in SQLite, diagnoses failures, and benchmarks **Baseline vs Optimized** runs honestly with zero fabricated dashboard metrics.
+TracePilot AI runs real multi-step research agents and instruments every model call and tool call with Sentry GenAI spans. It stores the telemetry in SQLite, detects failures (failed tools, repeated calls, token bloat), and benchmarks a **Baseline** run against an **Optimized** run using only measured data.
 
----
+Built for the Sentry Agent Tracing Challenge on DEV Community.
 
-## Architecture
+## Features
 
-TracePilot AI includes **both**:
-1. **Live Full-Stack Web App (root)**: React + TypeScript + Tailwind CSS + Recharts frontend served alongside an Express + SQLite (`node:sqlite`, WAL mode) + `@sentry/node` backend (`server.ts`). Supports **Groq API (`llama-3.3-70b-versatile`)** as the primary provider, with automatic server-side **Gemini API** runtime fallback when `GEMINI_API_KEY` is configured instead of `GROQ_API_KEY`.
-2. **Python FastAPI + Sentry Python SDK Backend (`/backend`)**: Complete FastAPI + `sentry-sdk[fastapi]` + `groq` + SQLite backend implementing the exact same REST API contract and GenAI span instrumentation for Python-based local execution or deployment.
+- **Agent Playground**: run a task live and see tool steps, final answer, latency and token usage.
+- **Execution Traces**: span waterfall (`gen_ai.invoke_agent` > `gen_ai.chat` > `gen_ai.execute_tool`).
+- **Failure Intelligence**: automatic detection of failed or repeated tool calls, with recommendations.
+- **Optimization Lab**: side-by-side Baseline vs Optimized comparison with charts.
+- **Analytics**: tokens, latency, estimated cost and tool success rates.
+- **Two interchangeable backends** with the same REST API: Node/Express and Python/FastAPI.
 
-### Repository Structure
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript, Tailwind CSS 4, Recharts, Vite |
+| Node backend | Express, `node:sqlite` (WAL), `@sentry/node`, Zod |
+| Python backend | FastAPI, `sentry-sdk`, Groq SDK, Pydantic, SQLite |
+| LLM providers | Groq (`llama-3.3-70b-versatile`), with Gemini as a server-side fallback |
+
+## Project Structure
 
 ```text
-├── src/                        # React + TypeScript + Tailwind + Recharts frontend
-│   ├── components/
-│   │   ├── LandingPage.tsx     # Hero + interactive span anatomy preview
-│   │   ├── WorkspaceShell.tsx  # Responsive sidebar & top header
-│   │   ├── OverviewPage.tsx    # Real KPIs, trends & recent runs
-│   │   ├── PlaygroundPage.tsx  # Live agent execution & conversation history
-│   │   ├── TracesPage.tsx      # Hierarchical span waterfall inspector
-│   │   ├── IntelligencePage.tsx# Automated failure detection & recommendations
-│   │   ├── OptimizationLabPage.tsx # Baseline vs Optimized benchmark lab
-│   │   └── AnalyticsPage.tsx   # Token, latency, cost & tool success charts
-│   ├── api.ts                  # Typed REST client & formatters
-│   └── types.ts                # Frontend interfaces
-├── server/                     # Node/TypeScript live backend modules
-│   ├── agent.ts                # Real multi-step agent loop (Groq / Gemini)
-│   ├── db.ts                   # SQLite schema & parameterized queries
-│   ├── diagnostics.ts          # Failure intelligence & analytics aggregations
-│   ├── pricing.ts              # Transparent estimated list token pricing
-│   ├── sentry.ts               # @sentry/node GenAI spans & PII sanitizer
-│   └── tools.ts                # Safe predefined tools + recursive math parser
-├── server.ts                   # Express server + Vite middleware (port 3000)
-├── backend/                    # Python FastAPI + Sentry Python SDK deliverable
-│   ├── app/
-│   │   ├── main.py             # FastAPI routes, CORS & rate limiting
-│   │   ├── agent.py            # Groq Llama agent runner
-│   │   ├── sentry_setup.py     # sentry-sdk GenAI spans & secret scrubber
-│   │   ├── tools.py            # AST-safe calculator, KB search & SQLite lookup
-│   │   ├── db.py               # SQLite WAL persistence
-│   │   └── diagnostics.py      # Failure intelligence logic
-│   ├── tests/test_tracepilot.py# Python unit tests
-│   └── requirements.txt        # Python dependencies
-├── tests/server.test.ts        # Node/TypeScript automated test suite
-├── .env.example
-└── .gitignore
+â”œâ”€â”€ src/                 React frontend (pages in src/components)
+â”œâ”€â”€ server/              Node backend modules (agent, db, diagnostics, pricing, sentry, tools)
+â”œâ”€â”€ server.ts            Express server + Vite middleware (port 3000)
+â”œâ”€â”€ backend/             Python FastAPI backend
+â”‚   â”œâ”€â”€ app/             main, agent, sentry_setup, tools, db, diagnostics
+â”‚   â””â”€â”€ tests/
+â”œâ”€â”€ tests/               Node test suite
+â”œâ”€â”€ .env.example
+â””â”€â”€ package.json
 ```
 
----
+## Getting Started
 
-## Sentry Agent Tracing Integration
+### Requirements
 
-Both backends initialize Sentry with `tracesSampleRate = 1.0` (100% sampling for hackathon demonstration), `sendDefaultPii = false`, and secret/bearer-token scrubbing before events leave the server.
+- Node.js 22.5 or newer (needed for `node:sqlite`)
+- Python 3.10+ (only for the optional Python backend)
+- A [Groq API key](https://console.groq.com) or a Gemini API key
+- A [Sentry](https://sentry.io) project DSN
 
-### Span Hierarchy & Attributes
-
-| Span Level | `op` | Key Attributes Recorded |
-| --- | --- | --- |
-| Parent | `gen_ai.invoke_agent` | `gen_ai.operation.name`, `gen_ai.agent.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.conversation.id` |
-| Child (Model) | `gen_ai.chat` | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.conversation.id` |
-| Child (Tool) | `gen_ai.execute_tool` | `gen_ai.operation.name`, `gen_ai.tool.name`, `gen_ai.conversation.id`, `tracepilot.retry_attempt`, `tracepilot.cache_hit`, `tracepilot.duplicate_call` |
-
-- Token usage and latency are captured **directly from the model API response**—never estimated or invented.
-- Exceptions and retryable failures (such as the controlled HTTP 429 recovery demo) are recorded on the failing `gen_ai.execute_tool` child span and captured by Sentry.
-- Multi-turn playground runs share a consistent `gen_ai.conversation.id`.
-
-### Sentry Configuration Steps
-
-1. Create a Sentry project (**Node.js** for `server.ts` or **Python / FastAPI** for `/backend`).
-2. Copy the project DSN into your `.env` file as `SENTRY_DSN`.
-3. Set `SENTRY_TRACES_SAMPLE_RATE=1.0` and `SENTRY_ENVIRONMENT=development`.
-4. Run a task in the **Agent Playground** or **Optimization Lab** and open Sentry:
-   - **AI Agents Overview** → `tracepilot_research_agent`
-   - **Models** → `llama-3.3-70b-versatile` (or active model)
-   - **Tools** → `document_search`, `calculator`, `data_lookup`, `text_summarizer`
-   - **AI Spans** → inspect durations, status, and token counts
-   - **Conversations** → inspect grouped sanitized turns
-
----
-
-## Local Setup
-
-### 1. Environment Variables
-
-Copy `.env.example` to `.env` (never commit `.env`):
+### 1. Configure environment
 
 ```bash
+# macOS / Linux
 cp .env.example .env
+# Windows PowerShell
+Copy-Item .env.example .env
 ```
 
-Fill in:
-```env
-SENTRY_DSN=https://your-key@o0.ingest.sentry.io/0
-GROQ_API_KEY=gsk_your_groq_key
-GROQ_MODEL=llama-3.3-70b-versatile
-```
+Edit `.env`:
 
-### 2. Run the Full-Stack Web App (Express + Vite + SQLite)
+| Variable | Description | Default |
+| --- | --- | --- |
+| `SENTRY_DSN` | Sentry project DSN | none |
+| `SENTRY_ENVIRONMENT` | Sentry environment name | `development` |
+| `SENTRY_TRACES_SAMPLE_RATE` | Trace sampling rate | `1.0` |
+| `GROQ_API_KEY` | Groq key (primary provider) | none |
+| `GROQ_MODEL` | Groq model | `llama-3.3-70b-versatile` |
+| `GEMINI_API_KEY` | Optional fallback when no Groq key is set | none |
+| `GEMINI_MODEL` | Gemini model | `gemini-2.5-flash` |
+| `PORT` | Node server port | `3000` |
+| `DATABASE_PATH` | Node SQLite file | `./data/tracepilot.db` |
+| `PYTHON_DATABASE_PATH` | Python SQLite file | `./data/tracepilot_py.db` |
+| `ALLOWED_ORIGINS` | CORS origins, comma separated | `http://localhost:3000,http://localhost:5173` |
+
+Never commit `.env`. It is already in `.gitignore`.
+
+### 2. Run the full-stack app (Node)
 
 ```bash
 npm install
 npm run dev
 ```
 
-Visit `http://localhost:3000`.
+Open http://localhost:3000.
 
-### 3. Run the Python FastAPI + Sentry Backend (Optional)
+### 3. Run the Python backend (optional)
 
 ```bash
 cd backend
-python3 -m venv .venv
+python -m venv .venv
+# macOS / Linux
 source .venv/bin/activate
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
----
+## Scripts
 
-## Automated Tests
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Express + Vite dev server |
+| `npm run build` | Build the frontend |
+| `npm start` | Start the server (set `NODE_ENV=production`) |
+| `npm run lint` | Type check with `tsc --noEmit` |
+| `npm test` | Run Node tests |
+
+Python tests, from the repository root:
 
 ```bash
-# TypeScript / Node backend tests
-npm test
-
-# Python FastAPI backend unit tests
+# macOS / Linux
 PYTHONPATH=backend python3 -m unittest discover -s backend/tests -v
+# Windows PowerShell
+$env:PYTHONPATH="backend"; python -m unittest discover -s backend/tests -v
 ```
 
----
+## Sentry Tracing
+
+Both backends initialize Sentry with `sendDefaultPii = false` and scrub API keys and bearer tokens before events are sent. The sample rate comes from `SENTRY_TRACES_SAMPLE_RATE`.
+
+| Span | `op` | Key attributes |
+| --- | --- | --- |
+| Agent run | `gen_ai.invoke_agent` | `gen_ai.agent.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.conversation.id` |
+| Model call | `gen_ai.chat` | `gen_ai.provider.name`, `gen_ai.request.model`, token usage, `gen_ai.conversation.id` |
+| Tool call | `gen_ai.execute_tool` | `gen_ai.tool.name`, `tracepilot.retry_attempt`, `tracepilot.cache_hit`, `tracepilot.duplicate_call` |
+
+- Token counts and latency come from the model API response, not estimates.
+- Errors, including the controlled HTTP 429 recovery demo, are recorded on the failing tool span.
+- Turns in the same playground conversation share one `gen_ai.conversation.id`.
+
+To view traces: run a task, then open Sentry and check **AI Agents Overview** (`tracepilot_research_agent`), **Models**, **Tools** (`document_search`, `calculator`, `data_lookup`, `text_summarizer`), **AI Spans** and **Conversations**.
 
 ## Demo Scenarios
 
-1. **Q3 vs Q4 Cost Reduction Audit** (with controlled 429 failure enabled) — exercises `data_lookup`, `calculator`, and retry capture across both modes.
-2. **Sentry GenAI Instrumentation Guide** — tests multi-document retrieval and structured `text_summarizer` extraction.
-3. **Incident Postmortem & Pricing Check** (with controlled 429 failure enabled) — highlights failure recovery, pricing lookup, and token bloat computation.
-4. **Search Agent SLA Readiness** — structured SQLite lookup paired with exact arithmetic verification.
+1. **Q3 vs Q4 Cost Reduction Audit** (controlled 429 enabled): `data_lookup`, `calculator` and retry capture.
+2. **Sentry GenAI Instrumentation Guide**: multi-document retrieval and structured summarization.
+3. **Incident Postmortem & Pricing Check** (controlled 429 enabled): failure recovery and token bloat.
+4. **Search Agent SLA Readiness**: SQLite lookup with exact arithmetic verification.
 
----
+## Security
 
-## Security Safeguards
+- API keys and the Sentry DSN stay on the server.
+- Secrets are redacted before storage and before export to Sentry.
+- All SQL uses parameterized statements.
+- The calculator uses a safe parser (recursive descent in Node, AST whitelist in Python). No `eval()`.
+- Requests are validated with Zod (Node) and Pydantic (Python), with per-IP rate limiting and upstream timeouts.
+- Cost figures are estimates based on list token prices.
 
-- All API keys (`GROQ_API_KEY`, `GEMINI_API_KEY`, `SENTRY_DSN`) remain strictly server-side.
-- Secret redaction scrubs API keys and bearer tokens before persistence or Sentry export.
-- All SQLite queries use parameterized prepared statements.
-- Arithmetic tool uses a safe recursive-descent parser (Node) and AST whitelist evaluator (Python)—zero `eval()`.
-- Request validation via Zod (Node) and Pydantic (Python), plus per-IP rate limiting and upstream timeouts.
+## Future Enhancements
 
----
+- Support more LLM providers (OpenAI, Anthropic) behind the same agent interface.
+- Export and import traces, and link each run to its Sentry trace URL.
+- Automatic prompt and tool-call optimization suggestions based on past runs.
+- Alerts for cost, latency and failure-rate thresholds.
+- Multi-user workspaces with authentication.
+- Docker setup for running both backends with one command.
 
-## Deployment Notes
+## Made By
 
-- **Node Full-Stack (Render / Railway / Cloud Run)**:
-  - Build: `npm run build`
-  - Start: `NODE_ENV=production npm start`
-  - Set `SENTRY_DSN`, `GROQ_API_KEY`, `GROQ_MODEL`, and persistent disk path for `DATABASE_PATH`.
-- **Python FastAPI (`/backend`)**:
-  - Build: `pip install -r backend/requirements.txt`
-  - Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+**Tanya Garg** ([@Tanya-garg10](https://github.com/Tanya-garg10))
 
----
+## License
 
-## DEV Community Submission Screenshot Checklist
-
-- [ ] **Landing Page**: Hero with "Observe. Diagnose. Optimize." and interactive span anatomy preview.
-- [ ] **Agent Playground**: Live task executing with tool steps, final answer, latency, and real token readout.
-- [ ] **Execution Traces**: Expanded waterfall showing `gen_ai.invoke_agent` → `gen_ai.chat` → `gen_ai.execute_tool` (including a captured recoverable 429 error span).
-- [ ] **Failure Intelligence**: Detected failed tool calls / repeated calls with actionable recommendation.
-- [ ] **Optimization Lab**: Side-by-side Baseline vs Optimized comparison table and before-vs-after Recharts bars.
-- [ ] **Sentry UI**: Live trace appearing in AI Agents Overview, Models, Tools, AI Spans, and Conversations.
+Released under the [MIT License](LICENSE).
