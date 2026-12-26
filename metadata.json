@@ -1,0 +1,6 @@
+{
+  "name": "TracePilot AI",
+  "description": "Self-debugging AI agent observability platform powered by Sentry Agent Tracing, real token telemetry, execution waterfalls, failure intelligence, and optimization experiments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
