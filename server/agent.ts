@@ -138,26 +138,37 @@ async function callGroqTurn(
     },
   }));
 
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      messages,
-      tools,
-      tool_choice: 'auto',
-      temperature: 0.2,
-    }),
-    signal: AbortSignal.timeout(30000),
-  });
+  // gpt-oss models on Groq occasionally emit malformed tool names (e.g. leaking
+  // "<|channel|>commentary" tokens), which Groq rejects with 400 tool_use_failed.
+  // These failures are non-deterministic, so retry a few times before giving up.
+  const MAX_ATTEMPTS = 3;
+  let res: Response | undefined;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        tools,
+        tool_choice: 'auto',
+        temperature: 0.2,
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
 
-  if (!res.ok) {
+    if (res.ok) break;
+
     const body = await res.text();
-    throw new Error(`Groq API error (${res.status}): ${sanitizeText(body, 280)}`);
+    const isToolUseFailed = res.status === 400 && body.includes('tool_use_failed');
+    if (!isToolUseFailed || attempt === MAX_ATTEMPTS) {
+      throw new Error(`Groq API error (${res.status}): ${sanitizeText(body, 280)}`);
+    }
   }
+  if (!res) throw new Error('Groq API request was not sent.');
 
   const data = (await res.json()) as {
     model?: string;
@@ -176,6 +187,9 @@ async function callGroqTurn(
   };
 
   const msg = data.choices?.[0]?.message;
+  for (const tc of msg?.tool_calls ?? []) {
+    if (tc.function?.name) tc.function.name = tc.function.name.split('<|')[0].trim();
+  }
   const toolCalls: ToolCallIntent[] = (msg?.tool_calls ?? []).map((tc) => {
     let parsedArgs: Record<string, unknown> = {};
     try {
