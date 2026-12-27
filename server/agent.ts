@@ -41,7 +41,7 @@ export function getConfigStatus(): ConfigStatus {
       : 'unconfigured';
 
   const activeModel = groqKey
-    ? process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile'
+    ? process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b'
     : geminiKey
       ? process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash'
       : 'none';

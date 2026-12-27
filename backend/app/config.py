@@ -41,7 +41,7 @@ def load_settings() -> Settings:
         sentry_environment=os.getenv("SENTRY_ENVIRONMENT", "development").strip() or "development",
         sentry_traces_sample_rate=sample_rate,
         groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
-        groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile",
+        groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b",
         database_path=os.getenv("PYTHON_DATABASE_PATH", default_db).strip() or default_db,
         allowed_origins=origins,
     )

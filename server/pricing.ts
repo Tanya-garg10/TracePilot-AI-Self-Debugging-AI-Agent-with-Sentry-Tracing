@@ -21,6 +21,11 @@ const MODEL_PRICING: Record<string, ModelPricing> = {
     outputPerMillionUsd: 0.79,
     label: 'Groq Llama 3.1 70B (estimated list rate)',
   },
+  'openai/gpt-oss-120b': {
+    inputPerMillionUsd: 0.15,
+    outputPerMillionUsd: 0.60,
+    label: 'Groq GPT-OSS 120B (estimated list rate)',
+  },
   'gemini-2.5-flash': {
     inputPerMillionUsd: 0.30,
     outputPerMillionUsd: 2.50,

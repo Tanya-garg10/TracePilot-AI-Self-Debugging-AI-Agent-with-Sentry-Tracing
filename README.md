@@ -22,7 +22,7 @@ Built for the Sentry Agent Tracing Challenge on DEV Community.
 | Frontend | React 19, TypeScript, Tailwind CSS 4, Recharts, Vite |
 | Node backend | Express, `node:sqlite` (WAL), `@sentry/node`, Zod |
 | Python backend | FastAPI, `sentry-sdk`, Groq SDK, Pydantic, SQLite |
-| LLM providers | Groq (`llama-3.3-70b-versatile`), with Gemini as a server-side fallback |
+| LLM providers | Groq (`openai/gpt-oss-120b`), with Gemini as a server-side fallback |
 
 ## Project Structure
 
@@ -64,7 +64,7 @@ Edit `.env`:
 | `SENTRY_ENVIRONMENT` | Sentry environment name | `development` |
 | `SENTRY_TRACES_SAMPLE_RATE` | Trace sampling rate | `1.0` |
 | `GROQ_API_KEY` | Groq key (primary provider) | none |
-| `GROQ_MODEL` | Groq model | `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | Groq model | `openai/gpt-oss-120b` |
 | `GEMINI_API_KEY` | Optional fallback when no Groq key is set | none |
 | `GEMINI_MODEL` | Gemini model | `gemini-2.5-flash` |
 | `PORT` | Node server port | `3000` |
